@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel - Block Development Office, Barsoi</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
@@ -148,8 +149,20 @@
     }
 
     function logoutAdmin() {
-        sessionStorage.removeItem("barsoiAdminAuth");
-        window.location.href = "index.html";
+        Swal.fire({
+            title: 'Log Out?',
+            text: 'Are you sure you want to log out of the Admin Panel?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#dc3545',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Yes, Log Out'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                sessionStorage.removeItem("barsoiAdminAuth");
+                window.location.href = "index.html";
+            }
+        });
     }
 
     const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ25GxXC8erZLIZPmGdezXclbwMb2PhwgJ_ZNtCBjNtBgtcnJQwiu96aAWd-BlSa4yt2YR5OUoMKZFY/pub?gid=1429431540&single=true&output=csv";
@@ -348,7 +361,11 @@
     // Save Edited Data to Google Sheet
     function saveEditedRow() {
         if (APPS_SCRIPT_URL === "YOUR_APPS_SCRIPT_WEB_APP_URL") {
-            alert("Pehle APPS_SCRIPT_URL paste karein!");
+            Swal.fire({
+                icon: 'warning',
+                title: 'Configuration Required',
+                text: 'Please paste your APPS_SCRIPT_URL first!'
+            });
             return;
         }
 
@@ -360,6 +377,15 @@
         const saveBtn = document.getElementById('saveBtn');
         saveBtn.textContent = "Saving...";
         saveBtn.disabled = true;
+
+        Swal.fire({
+            title: 'Updating Record...',
+            text: 'Please wait while changes are saved to Google Sheet.',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
 
         fetch(APPS_SCRIPT_URL, {
             method: "POST",
@@ -375,7 +401,6 @@
             saveBtn.textContent = "Save Changes";
             saveBtn.disabled = false;
             if (data.status === "success") {
-                alert("Record updated successfully!");
                 closeEditModal();
                 // Update locally immediately
                 const idx = allData.indexOf(currentEditingRow);
@@ -385,47 +410,100 @@
                     if (matchIdx !== -1) allData[matchIdx] = updatedRow;
                 }
                 applyAllFilters();
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Updated!',
+                    text: 'Teacher record has been updated successfully.',
+                    confirmButtonColor: '#16a34a'
+                });
             } else {
-                alert("Error: " + data.message);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Update Failed',
+                    text: data.message || 'Unable to update the record.'
+                });
             }
         })
         .catch(() => {
             saveBtn.textContent = "Save Changes";
             saveBtn.disabled = false;
-            alert("Network error while saving.");
+            Swal.fire({
+                icon: 'error',
+                title: 'Network Error',
+                text: 'A network error occurred while saving the changes.'
+            });
         });
     }
 
     // Delete Row from Google Sheet
     function deleteRow(row) {
         if (APPS_SCRIPT_URL === "YOUR_APPS_SCRIPT_WEB_APP_URL") {
-            alert("Pehle APPS_SCRIPT_URL paste karein!");
+            Swal.fire({
+                icon: 'warning',
+                title: 'Configuration Required',
+                text: 'Please paste your APPS_SCRIPT_URL first!'
+            });
             return;
         }
 
-        if (!confirm(`Kya aap sach me "${row[2]}" (Sl.No: ${row[0]}) ka data delete karna chahte hain?`)) {
-            return;
-        }
+        Swal.fire({
+            title: 'Are you sure?',
+            text: `Do you really want to delete "${row[2]}" (Sl.No: ${row[0]})? This action cannot be undone.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc2626',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Yes, Delete it!',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Deleting Record...',
+                    text: 'Please wait while the record is being removed.',
+                    allowOutsideClick: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
 
-        fetch(APPS_SCRIPT_URL, {
-            method: "POST",
-            body: JSON.stringify({
-                action: "delete",
-                slNo: row[0],
-                oldName: row[2]
-            })
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.status === "success") {
-                alert("Record deleted successfully!");
-                allData = allData.filter(r => !(r[0] === row[0] && r[2] === row[2]));
-                applyAllFilters();
-            } else {
-                alert("Error: " + data.message);
+                fetch(APPS_SCRIPT_URL, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        action: "delete",
+                        slNo: row[0],
+                        oldName: row[2]
+                    })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === "success") {
+                        allData = allData.filter(r => !(r[0] === row[0] && r[2] === row[2]));
+                        applyAllFilters();
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Deleted!',
+                            text: 'The teacher record has been deleted successfully.',
+                            confirmButtonColor: '#16a34a'
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Delete Failed',
+                            text: data.message || 'Unable to delete the record.'
+                        });
+                    }
+                })
+                .catch(() => {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Network Error',
+                        text: 'A network error occurred while deleting the record.'
+                    });
+                });
             }
-        })
-        .catch(() => alert("Network error while deleting."));
+        });
     }
 
     function resetFilters() {
