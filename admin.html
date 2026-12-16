@@ -46,7 +46,8 @@
     .custom-footer .footer-details { font-size: 13.5px; color: #e8eaf6; max-width: 850px; margin: 0 auto; }
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 999; justify-content: center; align-items: center; }
     .edit-box { background: #fff; padding: 22px; border-radius: 12px; width: 95%; max-width: 750px; max-height: 85vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
-    .edit-box h2 { margin-top: 0; color: #1e3c72; font-size: 19px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    .edit-box h2 { margin-top: 0; margin-bottom: 10px; color: #1e3c72; font-size: 19px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    .capital-note { background: #fef3c7; color: #92400e; border-left: 4px solid #f59e0b; padding: 9px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600; margin-bottom: 14px; }
     .edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .edit-field label { display: block; font-size: 12px; font-weight: 600; color: #1e3c72; margin-bottom: 4px; }
     .edit-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; }
@@ -115,6 +116,7 @@
   <div class="modal-overlay" id="editModal">
     <div class="edit-box">
       <h2 id="modalTitle">Edit Teacher Record</h2>
+      <div class="capital-note">Note: Please enter all details in CAPITAL LETTERS only.</div>
       <div class="edit-grid" id="editFormGrid"></div>
       <div class="edit-actions">
         <button class="btn-cancel" onclick="closeEditModal()">Cancel</button>
