@@ -134,9 +134,6 @@
       "IFSC Code", "Account No", "Remarks"
     ];
 
-    // Indices to mask (showing last 4 digits): Account No (7, 16), Aadhaar No (10), Mobile No (11)
-    const MASKED_COL_INDICES = new Set([7, 10, 11, 16]);
-
     let allData = [];
     const PANCHAYAT_COL_INDEX = 1;
     const SCHOOL_COL_INDEX = 4;
@@ -150,15 +147,6 @@
     const recordCount = document.getElementById('recordCount');
     const maleCount = document.getElementById('maleCount');
     const femaleCount = document.getElementById('femaleCount');
-
-    function maskLastFour(val) {
-      const clean = String(val || '').trim();
-      if (!clean) return '';
-      if (clean.length <= 4) return 'X'.repeat(clean.length);
-      const last4 = clean.slice(-4);
-      const prefixLen = Math.min(clean.length - 4, 8);
-      return 'X'.repeat(prefixLen) + last4;
-    }
 
     function openLoginModal() {
       document.getElementById('loginModal').style.display = 'flex';
@@ -335,8 +323,7 @@
 
         for (let i = 0; i < CUSTOM_HEADERS.length; i++) {
           const td = document.createElement('td');
-          const rawVal = row[i] || '';
-          td.textContent = MASKED_COL_INDICES.has(i) ? maskLastFour(rawVal) : rawVal;
+          td.textContent = row[i] || '';
 
           const cellBg = (bgColors[i] || '').toLowerCase();
           if (cellBg && cellBg !== '#ffffff' && cellBg !== '#fff' && cellBg !== 'white') {
