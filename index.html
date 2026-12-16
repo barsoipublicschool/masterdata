@@ -4,8 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Block Development Office, Barsoi - Teacher Data Portal</title>
-    <!-- PapaParse for accurate CSV parsing -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
@@ -238,8 +236,8 @@
 </div>
 
 <script>
-    // APNA GOOGLE SHEET PUBLISHED CSV LINK
-    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ25GxXC8erZLIZPmGdezXclbwMb2PhwgJ_ZNtCBjNtBgtcnJQwiu96aAWd-BlSa4yt2YR5OUoMKZFY/pub?gid=1429431540&single=true&output=csv";
+    // APPS SCRIPT WEB APP URL (Data aur Cell Highlight Colour dono ke liye)
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw3vUl62TxwmEzKq-Vrk3NisfOWR_s7SI3E8b9XYcnPh_LRuX1MsVDo2xKdml5xbELjVA/exec";
 
     // Fixed Headings (Column A to R)
     const CUSTOM_HEADERS = [
@@ -263,13 +261,12 @@
         "Remarks"
     ];
 
-    let allData = [];
+    let allData = []; // Each item: { data: [...], bg: [...] }
 
     // Column Index (0-based): B=1 (Panchayat), E=4 (Name of School), I=8 (Gender)
     const PANCHAYAT_COL_INDEX = 1; 
     const SCHOOL_COL_INDEX = 4;    
     const GENDER_COL_INDEX = 8;    
-    const MAX_COL_INDEX = 18;      
 
     const panchayatSelect = document.getElementById('panchayatFilter');
     const schoolSelect = document.getElementById('schoolFilter');
@@ -302,15 +299,13 @@
     window.onload = function() {
         renderTableHeader();
 
-        Papa.parse(CSV_URL, {
-            download: true,
-            skipEmptyLines: true,
-            complete: function(results) {
-                const rows = results.data;
-                if (rows.length > 0) {
-                    allData = rows
-                        .map(row => row.slice(0, MAX_COL_INDEX))
-                        .filter(row => {
+        fetch(APPS_SCRIPT_URL)
+            .then(res => res.json())
+            .then(result => {
+                if (result.status === "success" && result.rows.length > 0) {
+                    allData = result.rows
+                        .filter(item => {
+                            const row = item.data;
                             const col0 = (row[0] || '').trim().toLowerCase();
                             const col1 = (row[1] || '').trim().toLowerCase();
                             return col0 !== '' && 
@@ -320,8 +315,8 @@
                                    col1 !== 'panchayat';
                         })
                         .sort((a, b) => {
-                            const pA = (a[PANCHAYAT_COL_INDEX] || '').trim();
-                            const pB = (b[PANCHAYAT_COL_INDEX] || '').trim();
+                            const pA = (a.data[PANCHAYAT_COL_INDEX] || '').trim();
+                            const pB = (b.data[PANCHAYAT_COL_INDEX] || '').trim();
                             return pA.localeCompare(pB, undefined, { sensitivity: 'base' });
                         });
                     
@@ -332,12 +327,11 @@
                     document.getElementById('loader').style.display = 'none';
                     document.getElementById('tableContainer').style.display = 'block';
                 }
-            },
-            error: function() {
-                document.getElementById('loader').innerText = "Error loading data. Check if the Google Sheet is published as CSV.";
+            })
+            .catch(() => {
+                document.getElementById('loader').innerText = "Error loading data. Please check Apps Script deployment.";
                 document.getElementById('loader').style.color = "#dc2626";
-            }
-        });
+            });
     };
 
     function renderTableHeader() {
@@ -351,7 +345,7 @@
     }
 
     function populatePanchayats() {
-        const panchayats = [...new Set(allData.map(row => (row[PANCHAYAT_COL_INDEX] || '').trim()).filter(Boolean))]
+        const panchayats = [...new Set(allData.map(item => (item.data[PANCHAYAT_COL_INDEX] || '').trim()).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
         panchayats.forEach(p => {
             let opt = document.createElement('option');
@@ -365,7 +359,7 @@
         const currentSelectedSchool = schoolSelect.value;
         schoolSelect.innerHTML = '<option value="">-- All Schools --</option>';
         
-        const schools = [...new Set(dataSubset.map(row => (row[SCHOOL_COL_INDEX] || '').trim()).filter(Boolean))]
+        const schools = [...new Set(dataSubset.map(item => (item.data[SCHOOL_COL_INDEX] || '').trim()).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
         schools.forEach(s => {
             let opt = document.createElement('option');
@@ -384,7 +378,7 @@
         schoolSelect.value = ""; 
 
         const panchayatFilteredData = selectedPanchayat 
-            ? allData.filter(row => (row[PANCHAYAT_COL_INDEX] || '').trim() === selectedPanchayat)
+            ? allData.filter(item => (item.data[PANCHAYAT_COL_INDEX] || '').trim() === selectedPanchayat)
             : allData;
 
         populateSchools(panchayatFilteredData);
@@ -399,7 +393,8 @@
         const selectedSchool = schoolSelect.value;
         const searchTerm = searchInput.value.toLowerCase().trim();
 
-        const filtered = allData.filter(row => {
+        const filtered = allData.filter(item => {
+            const row = item.data;
             const matchPanchayat = !selectedPanchayat || (row[PANCHAYAT_COL_INDEX] || '').trim() === selectedPanchayat;
             const matchSchool = !selectedSchool || (row[SCHOOL_COL_INDEX] || '').trim() === selectedSchool;
             const matchSearch = !searchTerm || row.some(cell => (cell || '').toString().toLowerCase().includes(searchTerm));
@@ -410,14 +405,14 @@
         renderTable(filtered);
     }
 
-    function renderTable(data) {
+    function renderTable(items) {
         tableBody.innerHTML = '';
         
         let males = 0;
         let females = 0;
 
-        data.forEach(row => {
-            const genderVal = (row[GENDER_COL_INDEX] || '').trim().toUpperCase();
+        items.forEach(item => {
+            const genderVal = (item.data[GENDER_COL_INDEX] || '').trim().toUpperCase();
             if (genderVal === 'M' || genderVal === 'MALE') {
                 males++;
             } else if (genderVal === 'F' || genderVal === 'FEMALE') {
@@ -425,21 +420,30 @@
             }
         });
 
-        recordCount.textContent = `Showing Records: ${data.length} (of ${allData.length})`;
+        recordCount.textContent = `Showing Records: ${items.length} (of ${allData.length})`;
         maleCount.textContent = `Total Male Teacher: ${males}`;
         femaleCount.textContent = `Total Female Teacher: ${females}`;
 
-        if (data.length === 0) {
+        if (items.length === 0) {
             tableBody.innerHTML = `<tr><td colspan="${CUSTOM_HEADERS.length}" style="text-align:center; padding:25px; color:#64748b; font-weight:500;">No matching records found.</td></tr>`;
             return;
         }
 
         const fragment = document.createDocumentFragment();
-        data.forEach(row => {
+        items.forEach(item => {
+            const row = item.data;
+            const bgColors = item.bg || [];
             let tr = document.createElement('tr');
+
             for (let i = 0; i < CUSTOM_HEADERS.length; i++) {
                 let td = document.createElement('td');
                 td.textContent = row[i] || '';
+                
+                // Agar Google Sheet cell me white ke alawa koi colour (e.g. Yellow) hai to apply karein
+                const cellBg = (bgColors[i] || '').toLowerCase();
+                if (cellBg && cellBg !== '#ffffff' && cellBg !== '#fff' && cellBg !== 'white') {
+                    td.style.backgroundColor = cellBg;
+                }
                 tr.appendChild(td);
             }
             fragment.appendChild(tr);
