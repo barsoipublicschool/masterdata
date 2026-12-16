@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel - Block Development Office, Barsoi</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -165,10 +164,7 @@
         });
     }
 
-    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ25GxXC8erZLIZPmGdezXclbwMb2PhwgJ_ZNtCBjNtBgtcnJQwiu96aAWd-BlSa4yt2YR5OUoMKZFY/pub?gid=1429431540&single=true&output=csv";
-    
-    // STEP 1 ME DEPLOY KIYA GAYA APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxczEcRQ4-n7GJuGLIIERX-11mJCidD3HI6GXcFTSNo00NYGH0OFmrzQO1HjRPdVHD4/exec";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw3vUl62TxwmEzKq-Vrk3NisfOWR_s7SI3E8b9XYcnPh_LRuX1MsVDo2xKdml5xbELjVA/exec";
 
     const CUSTOM_HEADERS = [
         "Sl.No", "Panchayat", "Employee Name", "Type of Teacher", "Name of School",
@@ -177,13 +173,12 @@
         "IFSC Code", "Account No", "Remarks"
     ];
 
-    let allData = [];
-    let currentEditingRow = null;
+    let allData = []; // Each item: { data: [...], bg: [...] }
+    let currentEditingItem = null;
 
     const PANCHAYAT_COL_INDEX = 1;
     const SCHOOL_COL_INDEX = 4;
     const GENDER_COL_INDEX = 8;
-    const MAX_COL_INDEX = 18;
 
     const panchayatSelect = document.getElementById('panchayatFilter');
     const schoolSelect = document.getElementById('schoolFilter');
@@ -197,20 +192,18 @@
     };
 
     function loadSheetData() {
-        Papa.parse(CSV_URL + "&t=" + new Date().getTime(), {
-            download: true,
-            skipEmptyLines: true,
-            complete: function(results) {
-                const rows = results.data;
-                if (rows.length > 0) {
-                    allData = rows
-                        .map(row => row.slice(0, MAX_COL_INDEX))
-                        .filter(row => {
+        fetch(APPS_SCRIPT_URL)
+            .then(res => res.json())
+            .then(result => {
+                if (result.status === "success" && result.rows.length > 0) {
+                    allData = result.rows
+                        .filter(item => {
+                            const row = item.data;
                             const col0 = (row[0] || '').trim().toLowerCase();
                             const col1 = (row[1] || '').trim().toLowerCase();
                             return col0 !== '' && !col0.includes('block development') && col0 !== 'sl.no' && col0 !== 'sl no' && col1 !== 'panchayat';
                         })
-                        .sort((a, b) => (a[PANCHAYAT_COL_INDEX] || '').trim().localeCompare((b[PANCHAYAT_COL_INDEX] || '').trim(), undefined, { sensitivity: 'base' }));
+                        .sort((a, b) => (a.data[PANCHAYAT_COL_INDEX] || '').trim().localeCompare((b.data[PANCHAYAT_COL_INDEX] || '').trim(), undefined, { sensitivity: 'base' }));
                     
                     populatePanchayats();
                     populateSchools(allData);
@@ -219,8 +212,7 @@
                     document.getElementById('loader').style.display = 'none';
                     document.getElementById('tableContainer').style.display = 'block';
                 }
-            }
-        });
+            });
     }
 
     function renderTableHeader() {
@@ -240,7 +232,7 @@
     function populatePanchayats() {
         const currentVal = panchayatSelect.value;
         panchayatSelect.innerHTML = '<option value="">-- All Panchayats --</option>';
-        const panchayats = [...new Set(allData.map(row => (row[PANCHAYAT_COL_INDEX] || '').trim()).filter(Boolean))]
+        const panchayats = [...new Set(allData.map(item => (item.data[PANCHAYAT_COL_INDEX] || '').trim()).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
         panchayats.forEach(p => {
             let opt = document.createElement('option');
@@ -253,7 +245,7 @@
     function populateSchools(dataSubset) {
         const currentSelectedSchool = schoolSelect.value;
         schoolSelect.innerHTML = '<option value="">-- All Schools --</option>';
-        const schools = [...new Set(dataSubset.map(row => (row[SCHOOL_COL_INDEX] || '').trim()).filter(Boolean))]
+        const schools = [...new Set(dataSubset.map(item => (item.data[SCHOOL_COL_INDEX] || '').trim()).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
         schools.forEach(s => {
             let opt = document.createElement('option');
@@ -266,7 +258,7 @@
     panchayatSelect.addEventListener('change', function() {
         const selectedPanchayat = this.value;
         schoolSelect.value = "";
-        const panchayatFilteredData = selectedPanchayat ? allData.filter(row => (row[PANCHAYAT_COL_INDEX] || '').trim() === selectedPanchayat) : allData;
+        const panchayatFilteredData = selectedPanchayat ? allData.filter(item => (item.data[PANCHAYAT_COL_INDEX] || '').trim() === selectedPanchayat) : allData;
         populateSchools(panchayatFilteredData);
         applyAllFilters();
     });
@@ -279,7 +271,8 @@
         const selectedSchool = schoolSelect.value;
         const searchTerm = searchInput.value.toLowerCase().trim();
 
-        const filtered = allData.filter(row => {
+        const filtered = allData.filter(item => {
+            const row = item.data;
             const matchPanchayat = !selectedPanchayat || (row[PANCHAYAT_COL_INDEX] || '').trim() === selectedPanchayat;
             const matchSchool = !selectedSchool || (row[SCHOOL_COL_INDEX] || '').trim() === selectedSchool;
             const matchSearch = !searchTerm || row.some(cell => (cell || '').toString().toLowerCase().includes(searchTerm));
@@ -289,27 +282,29 @@
         renderTable(filtered);
     }
 
-    function renderTable(data) {
+    function renderTable(items) {
         tableBody.innerHTML = '';
         let males = 0, females = 0;
 
-        data.forEach(row => {
-            const genderVal = (row[GENDER_COL_INDEX] || '').trim().toUpperCase();
+        items.forEach(item => {
+            const genderVal = (item.data[GENDER_COL_INDEX] || '').trim().toUpperCase();
             if (genderVal === 'M' || genderVal === 'MALE') males++;
             else if (genderVal === 'F' || genderVal === 'FEMALE') females++;
         });
 
-        document.getElementById('recordCount').textContent = `Showing Records: ${data.length} (of ${allData.length})`;
+        document.getElementById('recordCount').textContent = `Showing Records: ${items.length} (of ${allData.length})`;
         document.getElementById('maleCount').textContent = `Total Male Teacher: ${males}`;
         document.getElementById('femaleCount').textContent = `Total Female Teacher: ${females}`;
 
-        if (data.length === 0) {
+        if (items.length === 0) {
             tableBody.innerHTML = `<tr><td colspan="${CUSTOM_HEADERS.length + 1}" style="text-align:center; padding:25px;">No matching records found.</td></tr>`;
             return;
         }
 
         const fragment = document.createDocumentFragment();
-        data.forEach(row => {
+        items.forEach(item => {
+            const row = item.data;
+            const bgColors = item.bg || [];
             let tr = document.createElement('tr');
 
             // Action Buttons Cell (Edit & Delete)
@@ -317,12 +312,12 @@
             let editBtn = document.createElement('button');
             editBtn.className = 'btn-edit';
             editBtn.textContent = 'Edit';
-            editBtn.onclick = () => openEditModal(row);
+            editBtn.onclick = () => openEditModal(item);
 
             let delBtn = document.createElement('button');
             delBtn.className = 'btn-delete';
             delBtn.textContent = 'Delete';
-            delBtn.onclick = () => deleteRow(row);
+            delBtn.onclick = () => deleteRow(item);
 
             actionTd.appendChild(editBtn);
             actionTd.appendChild(delBtn);
@@ -331,6 +326,12 @@
             for (let i = 0; i < CUSTOM_HEADERS.length; i++) {
                 let td = document.createElement('td');
                 td.textContent = row[i] || '';
+
+                // Apply exact Sheet cell highlight color (e.g. Yellow)
+                const cellBg = (bgColors[i] || '').toLowerCase();
+                if (cellBg && cellBg !== '#ffffff' && cellBg !== '#fff' && cellBg !== 'white') {
+                    td.style.backgroundColor = cellBg;
+                }
                 tr.appendChild(td);
             }
             fragment.appendChild(tr);
@@ -339,8 +340,9 @@
     }
 
     // Open Edit Form
-    function openEditModal(row) {
-        currentEditingRow = [...row];
+    function openEditModal(item) {
+        currentEditingItem = { data: [...item.data], bg: [...(item.bg || [])] };
+        const row = item.data;
         const grid = document.getElementById('editFormGrid');
         grid.innerHTML = '';
 
@@ -360,15 +362,6 @@
 
     // Save Edited Data to Google Sheet
     function saveEditedRow() {
-        if (APPS_SCRIPT_URL === "YOUR_APPS_SCRIPT_WEB_APP_URL") {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Configuration Required',
-                text: 'Please paste your APPS_SCRIPT_URL first!'
-            });
-            return;
-        }
-
         const updatedRow = [];
         for (let i = 0; i < CUSTOM_HEADERS.length; i++) {
             updatedRow.push(document.getElementById(`edit_col_${i}`).value.trim());
@@ -391,8 +384,8 @@
             method: "POST",
             body: JSON.stringify({
                 action: "edit",
-                slNo: currentEditingRow[0],
-                oldName: currentEditingRow[2],
+                slNo: currentEditingItem.data[0],
+                oldName: currentEditingItem.data[2],
                 rowData: updatedRow
             })
         })
@@ -402,12 +395,9 @@
             saveBtn.disabled = false;
             if (data.status === "success") {
                 closeEditModal();
-                // Update locally immediately
-                const idx = allData.indexOf(currentEditingRow);
-                if (idx !== -1) allData[idx] = updatedRow;
-                else {
-                    const matchIdx = allData.findIndex(r => r[0] === currentEditingRow[0] && r[2] === currentEditingRow[2]);
-                    if (matchIdx !== -1) allData[matchIdx] = updatedRow;
+                const matchIdx = allData.findIndex(r => r.data[0] === currentEditingItem.data[0] && r.data[2] === currentEditingItem.data[2]);
+                if (matchIdx !== -1) {
+                    allData[matchIdx].data = updatedRow;
                 }
                 applyAllFilters();
 
@@ -437,15 +427,8 @@
     }
 
     // Delete Row from Google Sheet
-    function deleteRow(row) {
-        if (APPS_SCRIPT_URL === "YOUR_APPS_SCRIPT_WEB_APP_URL") {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Configuration Required',
-                text: 'Please paste your APPS_SCRIPT_URL first!'
-            });
-            return;
-        }
+    function deleteRow(item) {
+        const row = item.data;
 
         Swal.fire({
             title: 'Are you sure?',
@@ -478,7 +461,7 @@
                 .then(res => res.json())
                 .then(data => {
                     if (data.status === "success") {
-                        allData = allData.filter(r => !(r[0] === row[0] && r[2] === row[2]));
+                        allData = allData.filter(r => !(r.data[0] === row[0] && r.data[2] === row[2]));
                         applyAllFilters();
 
                         Swal.fire({
