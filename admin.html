@@ -20,7 +20,7 @@
     .filter-group { flex: 1; min-width: 210px; }
     .filter-group label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px; color: #1e3c72; }
     select, input { width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
-    .action-bar-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .add-teacher-bar { margin-bottom: 12px; }
     .btn-add-teacher { padding: 10px 18px; background: linear-gradient(45deg, #15803d, #16a34a); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; box-shadow: 0 3px 8px rgba(22, 163, 74, 0.28); }
     .btn-add-teacher:hover { background: linear-gradient(45deg, #166534, #15803d); }
     .btn-reset { padding: 10px 18px; background: linear-gradient(45deg, #ff416c, #ff4b2b); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
@@ -76,8 +76,7 @@
           <label for="searchBox">Quick Search:</label>
           <input type="text" id="searchBox" placeholder="Type here to search...">
         </div>
-        <div class="action-bar-btns">
-          <button class="btn-add-teacher" onclick="openAddModal()">+ Add Teacher</button>
+        <div>
           <button class="btn-reset" onclick="resetFilters()">Reset Filters</button>
         </div>
       </div>
@@ -86,6 +85,10 @@
         <span class="badge-count" id="recordCount">Showing Records: 0</span>
         <span class="badge-male" id="maleCount">Total Male Teacher: 0</span>
         <span class="badge-female" id="femaleCount">Total Female Teacher: 0</span>
+      </div>
+
+      <div class="add-teacher-bar">
+        <button class="btn-add-teacher" onclick="openAddModal()">+ Add Teacher</button>
       </div>
 
       <div id="loader">Loading data from Teachers' Directory, please wait...</div>
@@ -148,8 +151,8 @@
     const CUSTOM_HEADERS = [
       "Sl.No", "Panchayat", "Employee Name", "Type of Teacher", "Name of School",
       "Bank Name", "IFSC Code", "Account No", "Gender", "Date of Birth",
-      "Aadhaar No", "Mobile No", "Whatsapp No", "Email id", "Bank Name",
-      "IFSC Code", "Account No", "Remarks"
+      "Aadhaar No", "Mobile No", "Whatsapp No", "Email id", "Appointed Class",
+      "Joining Date", "Others", "Remarks"
     ];
 
     let allData = [];
@@ -406,7 +409,7 @@
       if (modalMode === "add") {
         Swal.fire({
           title: 'Adding Teacher...',
-          text: 'Please wait while the new record is saved to Google Sheet.',
+          text: 'Please wait while the new record is saved to Teachers' Directory.',
           allowOutsideClick: false,
           didOpen: () => { Swal.showLoading(); }
         });
