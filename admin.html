@@ -157,6 +157,9 @@
       "Joining Date", "Others", "Remarks"
     ];
 
+    // Columns that should use a Date Picker in Add/Edit Modal: Date of Birth (9), Joining Date (15)
+    const DATE_COL_INDICES = new Set([9, 15]);
+
     let allData = [];
     let modalMode = "edit"; // "edit" or "add"
     let currentEditingItem = null;
@@ -170,6 +173,34 @@
     const searchInput = document.getElementById('searchBox');
     const tableHead = document.getElementById('tableHead');
     const tableBody = document.getElementById('tableBody');
+
+    // Convert Sheet date string (DD-MM-YYYY, DD/MM/YYYY, DDMMYYYY, or YYYY-MM-DD) -> YYYY-MM-DD for <input type="date">
+    function toInputDateValue(str) {
+      const s = String(str || '').trim();
+      if (!s) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; // already YYYY-MM-DD
+      const mSep = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (mSep) {
+        const dd = mSep[1].padStart(2, '0');
+        const mm = mSep[2].padStart(2, '0');
+        const yyyy = mSep[3];
+        return `${yyyy}-${mm}-${dd}`;
+      }
+      const mPlain = s.match(/^(\d{2})(\d{2})(\d{4})$/);
+      if (mPlain) {
+        return `${mPlain[3]}-${mPlain[2]}-${mPlain[1]}`;
+      }
+      return '';
+    }
+
+    // Convert <input type="date"> value (YYYY-MM-DD) -> DD-MM-YYYY for Google Sheet
+    function fromInputDateValue(isoStr) {
+      const s = String(isoStr || '').trim();
+      if (!s) return '';
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      return s;
+    }
 
     function processRows(rawRows) {
       return rawRows
@@ -359,10 +390,17 @@
       const grid = document.getElementById('editFormGrid');
       grid.innerHTML = '';
       CUSTOM_HEADERS.forEach((label, index) => {
-        const val = (rowValues[index] || '').replace(/"/g, '&quot;');
+        const rawVal = rowValues[index] || '';
         const div = document.createElement('div');
         div.className = 'edit-field';
-        div.innerHTML = `<label>${label}</label><input type="text" id="edit_col_${index}" value="${val}">`;
+
+        if (DATE_COL_INDICES.has(index)) {
+          const isoVal = toInputDateValue(rawVal);
+          div.innerHTML = `<label>${label}</label><input type="date" id="edit_col_${index}" value="${isoVal}">`;
+        } else {
+          const safeVal = String(rawVal).replace(/"/g, '&quot;');
+          div.innerHTML = `<label>${label}</label><input type="text" id="edit_col_${index}" value="${safeVal}">`;
+        }
         grid.appendChild(div);
       });
     }
@@ -395,7 +433,8 @@
     function saveFormData() {
       const rowData = [];
       for (let i = 0; i < CUSTOM_HEADERS.length; i++) {
-        rowData.push(document.getElementById(`edit_col_${i}`).value.trim());
+        const rawInput = document.getElementById(`edit_col_${i}`).value.trim();
+        rowData.push(DATE_COL_INDICES.has(i) ? fromInputDateValue(rawInput) : rawInput);
       }
 
       if (!rowData[2]) {
